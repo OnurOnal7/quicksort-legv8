@@ -1,0 +1,202 @@
+
+//
+// Name: Onur Onal
+// NetID: onur
+//
+
+main:
+    ADDI X0, XZR, #256   // X0 = base address of the array (1st parameter)
+    ADDI X1, XZR, #10   // X1 = N (size of the array - 2nd parameter)
+    BL fill   // Call fill
+    BL quicksort   // Call quicksort
+    HALT
+
+
+// X0 = base address of the array 
+// X1 = n (size of the array)
+fill:
+    ADD X9, XZR, XZR   // X9 = i = 0 
+fill_loop:
+    SUB X10, X1, X9   // X10 = n - i
+    CBZ X10, fill_end_loop   // if n - i == 0, break
+    LSL X11, X9, #3   // X11 = i * 8
+    ADD X11, X0, X11   // X11 = &a[i]
+    SUBI X10, X10, #1   // X10 = n - i - 1
+    STUR X10, [X11, #0]   // a[i] = X10
+    ADDI X9, X9, #1   // X9 = ++i
+    B fill_loop
+fill_end_loop:
+    BR LR   // Return to caller
+
+
+// X0 = base address of the array 
+// X1 = i
+// X2 = l
+// X3 = p
+next_i_loop:
+    SUBS XZR, X1, X2   // Compare i and l
+    B.GT next_i_end_loop   // if i > l, break 
+    LSL X9, X1, #3   // X9 = i * 8
+    ADD X9, X0, X9   // X9 = &a[i]
+    LDUR X10, [X9, #0]   // X10 = a[i]
+    SUBS XZR, X10, X3   // Compare a[i] and p
+    B.GE next_i_end_loop   // if a[i] >= p, break
+    ADDI X1, X1, #1   // X1 = ++i
+    B next_i_loop
+next_i_end_loop:
+    ADD X5, X1, XZR   // X5 = i
+    BR LR   // Return i
+
+
+// X0 = base address of the array 
+// X1 = p
+// X2 = j
+// X3 = f
+next_j_loop:
+    SUBS XZR, X2, X3   // Compare j and f
+    B.LE next_j_end_loop   // if j <= f, break
+    LSL X9, X2, #3   // X9 = j * 8
+    ADD X9, X0, X9   // X9 = &a[j]
+    LDUR X10, [X9, #0]   // X10 = a[j]
+    SUBS XZR, X10, X1   // Compare a[j] and p
+    B.LT next_j_end_loop   // if a[j] < p, break
+    SUBI X2, X2, #1   // X2 = --j
+    B next_j_loop
+next_j_end_loop:
+    ADD X5, X2, XZR   // X5 = j
+    BR LR   // Return j
+
+
+// X0 = base address of the array 
+// X1 = i
+// X2 = j
+swap:
+    LSL X10, X1, #3   // X10 = i * 8
+    ADD X10, X0, X10   // X10 = &a[i]
+    LSL X11, X2, #3   // X11 = j * 8
+    ADD X11, X0, X11   // X11 = &a[j]
+    LDUR X12, [X10, #0]   // X12 = a[i]
+    LDUR X13, [X11, #0]   // X13 = a[j]
+    STUR X13, [X10, #0]   // a[i] = a[j]
+    STUR X12, [X11, #0]   // a[j] = a[i]
+    BR LR   // Return to caller
+
+
+// X0 = base address of the array 
+// X1 = f
+// X2 = l
+partition:
+    SUBI SP, SP, #48   // Allocate stack space
+    ADD X22, X1, XZR   // X22 = f
+    ADD X23, X2, XZR   // X23 = l
+    LSL X9, X1, #3   // X9 = f * 8
+    ADD X9, X0, X9   // X9 = &a[f]
+    LDUR X19, [X9, #0]   // X19 = p = a[f]
+    ADDI X20, X1, #1   // X20 = i = f + 1 
+    ADD X21, XZR, X2   // X21 = j = l
+    STUR X19, [SP, #0]   // Save X19 (p)
+    STUR X20, [SP, #8]   // Save X20 (i)
+    STUR X21, [SP, #16]  // Save X21 (j)
+    STUR X22, [SP, #24]  // Save X22 (f)
+    STUR X23, [SP, #32]  // Save X23 (l)
+    STUR X30, [SP, #40]  // Save LR
+partition_loop:
+    SUBS XZR, X20, X21   // Compare i and j
+    B.GT partition_end_loop   // if i > j, break
+    ADD X1, X20, XZR   // X1 = i (2nd parameter)
+    ADD X2, X23, XZR   // X2 = l (3rd parameter)
+    ADD X3, X19, XZR   // X3 = p (4th parameter)
+    BL next_i_loop   // Call next_i_loop
+    ADD X20, X5, XZR   // i = next_i_loop()
+    ADD X1, X19, XZR   // X1 = p (2nd parameter)
+    ADD X2, X21, XZR   // X2 = j (3rd parameter)
+    ADD X3, X22, XZR   // X3 = f (4th parameter)
+    BL next_j_loop   // Call next_j_loop
+    ADD X21, X5, XZR   // j = next_j_loop()
+    SUBS XZR, X20, X21   // Compare i and j
+    B.LT swap_i_j   // if i < j, swap
+    B partition_loop
+partition_end_loop:
+    SUB X14, X22, X21   // X14 = f - j
+    CBNZ X14, swap_j_f   // if j != f, swap
+    ADD X5, X21, XZR   // X5 = j
+    LDUR X19, [SP, #0]   // Restore X19 (p)
+    LDUR X20, [SP, #8]   // Restore X20 (i)
+    LDUR X21, [SP, #16]  // Restore X21 (j)
+    LDUR X22, [SP, #24]  // Restore X22 (f)
+    LDUR X23, [SP, #32]  // Restore X23 (l)
+    LDUR X30, [SP, #40]  // Restore LR
+    ADDI SP, SP, #48   // Deallocate stack space
+    BR LR   // Return j
+swap_i_j:
+    ADD X1, X20, XZR   // X1 = i (2nd parameter)
+    ADD X2, X21, XZR   // X2 = j (3rd parameter)
+    BL swap   // Call swap
+    B partition_loop 
+swap_j_f:
+    ADD X1, X21, XZR   // X1 = j (2nd parameter)
+    ADD X2, X22, XZR   // X2 = f (3rd parameter)
+    BL swap   // Call swap
+    ADD X5, X21, XZR   // X5 = j
+    LDUR X19, [SP, #0]   // Restore X19 (p)
+    LDUR X20, [SP, #8]   // Restore X20 (i)
+    LDUR X21, [SP, #16]  // Restore X21 (j)
+    LDUR X22, [SP, #24]  // Restore X22 (f)
+    LDUR X23, [SP, #32]  // Restore X23 (l)
+    LDUR X30, [SP, #40]  // Restore LR
+    ADDI SP, SP, #48   // Deallocate stack space
+    BR LR   // Return j
+
+
+// X0 = base address of the array 
+// X1 = f
+// X2 = l
+quicksort_recurse:
+    SUBI SP, SP, #32   // Allocate stack space
+    ADD X19, XZR, XZR  // X19 = p
+    ADD X20, X1, XZR   // X20 = f
+    ADD X21, X2, XZR   // X21 = l
+    STUR X19, [SP, #0]   // Save X19 (p)
+    STUR X20, [SP, #8]   // Save X20 (f)
+    STUR X21, [SP, #16]  // Save X21 (l)
+    STUR X30, [SP, #24]  // Save LR
+    SUBS XZR, X20, X21   // Compare f and l
+    B.LT call_partition   // if f < l, partition
+    LDUR X19, [SP, #0]   // Restore X19 (p)
+    LDUR X20, [SP, #8]   // Restore X20 (f)
+    LDUR X21, [SP, #16]  // Restore X21 (l)
+    LDUR X30, [SP, #24]  // Restore LR
+    ADDI SP, SP, #32   // Deallocate stack space
+    BR LR   // else return to caller
+call_partition:
+    ADD X1, X20, XZR   // X1 = f (2nd parameter)
+    ADD X2, X21, XZR   // X2 = l (3rd parameter)
+    BL partition   // Call partition
+    ADD X19, X5, XZR   // X19 = p = partition()
+    ADD X1, X20, XZR   // X1 = f (2nd parameter)
+    SUBI X2, X19, #1   // X2 = p - 1 (3rd parameter)
+    BL quicksort_recurse   // Call quicksort_recurse
+    ADDI X1, X19, #1   // X1 = p + 1 (2nd parameter)
+    ADD X2, X21, XZR   // X2 = l (3rd parameter)
+    BL quicksort_recurse   // Call quicksort_recurse
+    LDUR X19, [SP, #0]   // Restore X19 (p)
+    LDUR X20, [SP, #8]   // Restore X20 (f)
+    LDUR X21, [SP, #16]  // Restore X21 (l)
+    LDUR X30, [SP, #24]  // Restore LR
+    ADDI SP, SP, #32   // Deallocate stack space
+    BR LR   // Return to caller
+
+
+// X0 = base address of the array 
+// X1 = n (size of the array)
+quicksort:
+    SUBI SP, SP, #16   // Allocate stack space for LR (and alignment)
+    STUR X30, [SP, #8]   // Save LR onto the stack
+    SUBI X2, X1, #1   // X2 = n - 1 (3rd parameter)
+    ADD X1, XZR, XZR   // X1 = 0 (2nd parameter)
+    BL quicksort_recurse   // Call quicksort_recurse
+    LDUR X30, [SP, #8]   // Restore LR from the stack
+    ADDI SP, SP, #16   // Deallocate stack space
+    BR LR   // Return to caller
+
+    
